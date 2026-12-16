@@ -80,7 +80,7 @@ Clone this repository under a different name from the agent workspace, then buil
 
 ```bash
 cd ~
-git clone https://github.com/techmech46/microros_ws.git ros2-esp32-diffdrive-starter
+git clone https://github.com/techmech46/microros_ws.git microros_humble
 cd ~/ros2-esp32-diffdrive-starter/ros2_ws
 rosdep install --from-paths src --ignore-src -y --rosdistro humble
 colcon build --symlink-install
