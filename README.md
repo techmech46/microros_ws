@@ -81,18 +81,18 @@ Clone this repository under a different name from the agent workspace, then buil
 ```bash
 cd ~
 git clone https://github.com/techmech46/microros_ws.git microros_humble
-cd ~/ros2-esp32-diffdrive-starter/ros2_ws
+cd ~/microros_humble/ros2_ws
 rosdep install --from-paths src --ignore-src -y --rosdistro humble
 colcon build --symlink-install
 source install/setup.bash
 ```
 
-The agent workspace `~/microros_ws` and this repository's `~/ros2-esp32-diffdrive-starter/ros2_ws` are distinct directories. If you already cloned elsewhere, substitute your actual path. Add the following lines once to `~/.bashrc` (in this order), then open a **new terminal**:
+The agent workspace `~/microros_ws` and this repository's `~/microros_humble/ros2_ws` are distinct directories. If you already cloned elsewhere, substitute your actual path. Add the following lines once to `~/.bashrc` (in this order), then open a **new terminal**:
 
 ```bash
 echo 'source /opt/ros/humble/setup.bash' >> ~/.bashrc
 echo 'source ~/microros_ws/install/local_setup.bash' >> ~/.bashrc
-echo 'source ~/ros2-esp32-diffdrive-starter/ros2_ws/install/setup.bash' >> ~/.bashrc
+echo 'source ~/microros_humble/ros2_ws/install/setup.bash' >> ~/.bashrc
 ```
 
 Permit serial access and log out and back in for the group change to take effect:
