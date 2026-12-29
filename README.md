@@ -1,4 +1,4 @@
-# ROS 2 Humble ESP32 differential-drive starter
+# BitBot1: ROS 2 Humble ESP32 differential-drive robot
 
 Build and drive a small differential-drive robot, or try the same commands in Gazebo Fortress first. The host code is Python (`rclpy`); the ESP32 runs Arduino micro-ROS. The examples below use **Ubuntu 22.04 and ROS 2 Humble**, not another ROS distribution.
 
@@ -59,7 +59,14 @@ The firmware assumes 0.1 m between wheel centers, 0.02 m wheel radius, and 1055 
 
 ## 2. Build the micro-ROS agent and this workspace
 
-Open a terminal. Initialize rosdep once per machine (skip `init` if already initialized):
+Open a terminal. Source ROS 2 and verify that the ROS 2 CLI is available:
+
+```bash
+source /opt/ros/humble/setup.bash
+ros2 --help
+```
+
+Initialize rosdep once per machine (skip `init` if already initialized):
 
 ```bash
 sudo rosdep init
@@ -76,18 +83,40 @@ ros2 run micro_ros_setup build_agent.sh
 source install/local_setup.bash
 ```
 
+Verify that the agent is available:
+
+```bash
+ros2 pkg prefix micro_ros_agent
+```
+
 Clone this repository under a different name from the agent workspace, then build its host workspace:
 
 ```bash
 cd ~
-git clone https://github.com/techmech46/microros_ws.git microros_humble
+git clone -b microros_humble https://github.com/techmech46/microros_ws.git microros_humble
 cd ~/microros_humble/ros2_ws
 rosdep install --from-paths src --ignore-src -y --rosdistro humble
 colcon build --symlink-install
 source install/setup.bash
 ```
 
-The agent workspace `~/microros_ws` and this repository's `~/microros_humble/ros2_ws` are distinct directories. If you already cloned elsewhere, substitute your actual path. Add the following lines once to `~/.bashrc` (in this order), then open a **new terminal**:
+Check that the robot packages are available:
+
+```bash
+ros2 pkg prefix my_bot_description
+ros2 pkg prefix my_bot_gazebo
+ros2 pkg prefix my_bot_control
+```
+
+The agent workspace `~/microros_ws` and this repository's `~/microros_humble/ros2_ws` are distinct directories. If you already cloned elsewhere, substitute your actual path. In each new terminal, source the environments in order:
+
+```bash
+source /opt/ros/humble/setup.bash
+source ~/microros_ws/install/local_setup.bash
+source ~/microros_humble/ros2_ws/install/setup.bash
+```
+
+Alternatively, add the following lines **once** to `~/.bashrc` (in this order), then open a **new terminal**:
 
 ```bash
 echo 'source /opt/ros/humble/setup.bash' >> ~/.bashrc
@@ -101,11 +130,13 @@ Permit serial access and log out and back in for the group change to take effect
 sudo usermod -aG dialout "$USER"
 ```
 
+Check `groups` after logging back in. Avoid repeatedly sourcing different workspace overlays; conflicting overlays can select unexpected packages.
+
 ## 3. Flash and test micro-ROS
 
 1. Download the ZIP under **Assets → Source code (zip)** on the [v2.0.8-humble release](https://github.com/micro-ROS/micro_ros_arduino/releases/tag/v2.0.8-humble); this tagged archive includes the precompiled library. In Arduino IDE use **Sketch → Include Library → Add .ZIP Library**, or extract the library into `~/Arduino/libraries/micro_ros_arduino` so that `library.properties` is directly inside that folder. Restart the IDE. See [library instructions](firmware/libraries/README_LIBRARIES.md).
 2. Connect the ESP32 with the USB data cable, choose the board and port, open `firmware/01_microros_pubsub_test/01_microros_pubsub_test.ino`, and upload. Close Serial Monitor: only one program may use the serial port.
-3. In a terminal, start the agent, replacing the device with the one shown in Arduino IDE (`/dev/ttyACM0` on some boards):
+3. Find the device and start the serial agent using one of the methods in [USB serial communication](#usb-serial-communication). For example:
 
    ```bash
    ros2 run micro_ros_agent micro_ros_agent serial --dev /dev/ttyUSB0
@@ -122,6 +153,74 @@ sudo usermod -aG dialout "$USER"
    ```
 
    `/esp32_pub` should count once per second. If it does not, see [troubleshooting](docs/troubleshooting.md).
+
+### USB serial communication
+
+Connect the ESP32 using a USB **data** cable. Find its stable device path, if available:
+
+```bash
+ls /dev/serial/by-id/*
+```
+
+In a sourced terminal, start the agent using the actual path shown above. The identifier below is an example, not necessarily your device:
+
+```bash
+ros2 run micro_ros_agent micro_ros_agent serial --dev /dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0
+```
+
+Alternatively, use the actual port shown in Arduino IDE, such as **one** of these:
+
+```bash
+ros2 run micro_ros_agent micro_ros_agent serial --dev /dev/ttyUSB0
+# Or, for a different device:
+ros2 run micro_ros_agent micro_ros_agent serial --dev /dev/ttyACM0
+```
+
+Keep the agent terminal running and press ESP32 **EN** after starting it. Close Serial Monitor first. Match the agent's serial configuration, including baud rate, to the firmware; use `ros2 run micro_ros_agent micro_ros_agent serial --help` to inspect available options.
+
+### Wi-Fi / UDP communication
+
+For a robot running **Wi-Fi-enabled micro-ROS firmware**, source the environments and start the agent on the computer:
+
+```bash
+ros2 run micro_ros_agent micro_ros_agent udp4 --port 8888
+```
+
+1. Connect the robot and computer to the same network and identify the computer's reachable IP address with `hostname -I`.
+2. Configure the robot's Wi-Fi-enabled firmware with the network credentials, that computer IP address, and UDP port `8888`. The firmware's micro-ROS transport must be UDP, not serial.
+3. Allow UDP port `8888` through the computer's firewall if needed, power the robot from a suitable regulated supply, and start or restart the firmware. Keep the agent terminal running and check for the client connection.
+4. In another sourced terminal, inspect the robot's topics as described below.
+
+**Important:** The sketches in this repository currently select serial transport; starting the UDP agent alone will not make them wireless. Wi-Fi operation requires separately configured Wi-Fi-capable firmware. Never commit network credentials or connect the motor battery directly to the ESP32.
+
+### Inspect ROS 2 nodes and topics
+
+After the agent and robot connect, use another sourced terminal:
+
+```bash
+ros2 node list
+ros2 node info /esp32_diffdrive
+ros2 topic list
+ros2 topic list -t
+ros2 topic info /cmd_vel
+ros2 topic info /odom
+```
+
+The drive firmware subscribes to `/cmd_vel` (`geometry_msgs/msg/Twist`) and publishes `/odom` (`nav_msgs/msg/Odometry`) and `/tf`. To monitor data and the node graph, run each command in its own sourced terminal; stop `echo` or `hz` with Ctrl-C:
+
+```bash
+ros2 topic echo /odom
+```
+
+```bash
+ros2 topic hz /odom
+```
+
+```bash
+ros2 run rqt_graph rqt_graph
+```
+
+Replace `/odom` with another topic from `ros2 topic list` when needed. The test sketch uses `/esp32_pub` and `/esp32_led` instead of the drive topics.
 
 ## 4. Visualize and simulate
 
@@ -149,6 +248,14 @@ ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p speed:=0.15
 
 Focus the teleop terminal: lowercase `i` drives forward, `j` and `l` turn, `,` reverses, and `k` stops. **Press `k` to stop**: Gazebo retains the last command after key release. The hardware watchdog stops after 0.5 seconds without a new command, so hold a movement key (keyboard repeat must be enabled) or press it repeatedly. Press Ctrl-C to exit. Gazebo and real hardware use `/cmd_vel` (`geometry_msgs/msg/Twist`), `/odom` (`nav_msgs/msg/Odometry`), and the TF chain `odom → base_footprint → base_link`. Run **either** simulation **or** the real robot, not both in the same ROS domain: they publish the same topics and frames.
 
+| Key | Movement |
+|---|---|
+| `i` / `,` | Forward / backward |
+| `j` / `l` | Turn left / right |
+| `u` / `o` | Forward-left / forward-right |
+| `m` / `.` | Backward-left / backward-right |
+| `k` | Stop |
+
 ## 5. Drive the real robot
 
 1. Stop Gazebo and its launch. With motor power disconnected, open and upload `firmware/02_diffdrive_controller/02_diffdrive_controller.ino`. Close Serial Monitor.
@@ -160,14 +267,71 @@ Focus the teleop terminal: lowercase `i` drives forward, `j` and `l` turn, `,` r
 
    The controller publishes odometry and the dynamic `odom → base_footprint` transform; the robot state publisher supplies the fixed `base_footprint → base_link` transform. Do not run a separate static `odom → base_footprint` publisher while driving.
 3. With the robot raised securely, connect motor power and use teleop as above. Verify forward wheel and odometry directions, then place the robot in a clear, safe area. The controller stops the motors when commands time out; use a physical power switch as an emergency stop.
-4. Stop teleop before running **one** autonomous script at a time:
+4. Stop teleop before running **one** autonomous script at a time, as described below.
 
-   ```bash
-   ros2 run my_bot_control straight_line
-   # OR, after the first command finishes:
-   ros2 run my_bot_control circle_motion
-   ```
+### Straight-line and circle programs
 
-   For example, `ros2 run my_bot_control straight_line --ros-args -p target_distance:=0.5` changes the distance in meters. The circle parameters are `linear_speed` (m/s), `radius` (m), and `duration` (seconds). Ctrl-C requests a stop. Odometry drifts; these examples are not obstacle-aware and have no collision avoidance.
+Run these from a sourced terminal with the agent and robot connected, or in Gazebo instead of the physical robot. Keep the area clear and a physical power switch accessible; neither program detects obstacles or avoids collisions. Stop teleop and all other velocity publishers before running either program.
+
+The [straight-line program](ros2_ws/src/my_bot_control/my_bot_control/straight_line.py) waits for `/odom`, then drives forward until odometry reports the target distance. Its defaults are 1.0 m and 0.15 m/s:
+
+```bash
+ros2 run my_bot_control straight_line
+```
+
+For example, to request 0.5 m at 0.10 m/s:
+
+```bash
+ros2 run my_bot_control straight_line --ros-args -p target_distance:=0.5 -p linear_speed:=0.10
+```
+
+The program stops if odometry times out. Odometry drift and stopping distance affect the actual distance travelled.
+
+After the first program exits, the [circle program](ros2_ws/src/my_bot_control/my_bot_control/circle_motion.py) can be run separately:
+
+```bash
+ros2 run my_bot_control circle_motion
+```
+
+Its defaults are 0.15 m/s, 0.5 m radius, and 21 seconds. Set `linear_speed` (m/s), `radius` (m), and `duration` (seconds) as needed:
+
+```bash
+ros2 run my_bot_control circle_motion --ros-args -p linear_speed:=0.10 -p radius:=0.3 -p duration:=19.0
+```
+
+Circle motion is time-based; actual motion may not form a closed circle. Ctrl-C requests a stop for either program. After changing workspace code, rebuild and source it again:
+
+```bash
+cd ~/microros_humble/ros2_ws
+colcon build --symlink-install --packages-select my_bot_control
+source install/setup.bash
+```
+
+## 6. Typical operating terminals
+
+Source the environments in each terminal, then use separate terminals for the following:
+
+| Terminal | Purpose | Command |
+|---|---|---|
+| 1 | Agent over USB | `ros2 run micro_ros_agent micro_ros_agent serial --dev /dev/ttyUSB0` |
+| 1, alternative | Agent over Wi-Fi, with compatible firmware | `ros2 run micro_ros_agent micro_ros_agent udp4 --port 8888` |
+| 2 | Inspect robot topics | `ros2 topic list` |
+| 3 | Keyboard control | `ros2 run teleop_twist_keyboard teleop_twist_keyboard` |
+| 4 | Physical robot visualization | `ros2 launch my_bot_description display.launch.py static_odom:=false` |
+| 5, optional | Node graph | `ros2 run rqt_graph rqt_graph` |
+
+Use the actual USB device path. For simulation, stop the physical robot and its visualization launch first, then run `ros2 launch my_bot_gazebo gazebo.launch.py` in a sourced terminal.
+
+For normal physical operation, connect or power the robot, start the matching agent, reset the firmware, confirm the agent connection and expected topics, then start visualization or **one** motion command. Monitor the robot and stop it immediately if motion is unexpected.
+
+## 7. Troubleshooting
 
 See [troubleshooting](docs/troubleshooting.md) for polarity, permissions, and tuning.
+
+| Problem | Check |
+|---|---|
+| Agent or robot package not found | Build the correct workspace and source the ROS, agent, and robot environments in order. |
+| USB device missing or permission denied | Check the data cable and device path; join `dialout` and log in again. |
+| Agent has no client or robot topics | Check firmware transport, USB port/baud rate or Wi-Fi IP/port, network and firewall; restart firmware after starting the agent. |
+| Robot does not respond to teleop | Check `/cmd_vel`, its message type, the subscriber, and the robot's motor power. |
+| RViz or Gazebo does not work | Check the relevant package and launch file, URDF and TF; avoid running simulation and hardware in the same ROS domain. |
