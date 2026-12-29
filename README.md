@@ -257,6 +257,42 @@ Focus the teleop terminal: lowercase `i` drives forward, `j` and `l` turn, `,` r
 
 ## 5. Drive the real robot
 
+### Before you power the real robot
+
+**Battery and motor power**
+
+- Check the motor voltage rating. Many N20 motors are rated 6 V, and this firmware can drive up to 100% PWM. The L298N drops roughly 2 V or more, so choose the battery from your motor and driver datasheets; a 12 V supply can damage 6 V motors.
+- Check that the battery and L298N can supply the current of both motors, including stall current.
+- Fit a fuse and a main power switch on the battery positive lead. Check polarity before connecting.
+- Charge lithium batteries only with a matching charger, never below their minimum voltage. Do not use swollen or damaged cells, and protect terminals from shorts.
+
+**Powering the ESP32**
+
+- Never connect the battery directly to the ESP32.
+- On the bench, power it from USB. Untethered, use a regulated 5 V supply (such as a buck converter) on **VIN/5V** and GND. Set and measure its output before connecting. Never put 5 V on the **3V3** pin.
+- Do not connect USB and an external 5 V supply together unless your board is documented to support it.
+- The L298N 5 V output is only suitable if your module's jumper setting and current rating allow it.
+- If the ESP32 resets or disconnects when motors start, check for voltage dips. A separate regulator or a 470–1000 µF capacitor (with correct polarity and voltage rating) across its 5 V input can help.
+
+**Wiring**
+
+- Join battery negative, L298N GND and ESP32 GND.
+- Remove the ENA and ENB jumpers.
+- Power the encoders so their outputs never exceed 3.3 V, after checking their minimum supply voltage.
+- Keep motor wires away from encoder wires, and secure all connectors and the battery.
+
+**Power-on order and testing**
+
+1. Raise the wheels and switch motor power off.
+2. Power the ESP32, start the agent and press **EN**.
+3. Confirm `/odom` is publishing, then switch on motor power. Keep hands clear.
+4. Check motor and encoder directions at low speed before driving on the floor.
+5. To shut down, stop motion, switch off motor power first, then the ESP32.
+
+Watch for hot motors, driver or wires, and switch off immediately if anything overheats or smells.
+
+### Drive steps
+
 1. Stop Gazebo and its launch. With motor power disconnected, open and upload `firmware/02_diffdrive_controller/02_diffdrive_controller.ino`. Close Serial Monitor.
 2. Start the agent as in step 3 and press **EN**. Start the description launch in a separate terminal for RViz visualization, disabling its display-only static odometry transform:
 
