@@ -2,7 +2,6 @@
 
 Build and drive a small differential-drive robot, or try the same commands in Gazebo Fortress first. The host code is Python (`rclpy`); the ESP32 runs Arduino micro-ROS. The examples below use **Ubuntu 22.04 and ROS 2 Humble**, not another ROS distribution.
 
-The design follows the ideas in the Hackster tutorials “Micro-ROS on ESP32 using Arduino IDE” and [“Differential drive robot using ROS2 and ESP32”](https://www.hackster.io/amal-shaji/differential-drive-robot-using-ros2-and-esp32-aae289), and [Amal Shaji's diffdrive workspace](https://github.com/amalshaji4540/diffdrive_ws). Dimensions, counts per revolution, and wiring here are explicit assumptions; measure and calibrate your own hardware.
 
 ## 0. Install the prerequisites
 
